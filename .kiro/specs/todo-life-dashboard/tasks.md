@@ -1,0 +1,68 @@
+# Implementation Plan: To-Do List Life Dashboard
+
+## Overview
+
+This plan implements the `todo-life-dashboard` static web app exactly as specified in requirements.md and design.md. The final project contains exactly `index.html` at the project root, `css/style.css`, and `js/app.js`; no other source file, framework, library, package file, or build/test tooling may be added. Work proceeds in waves: static scaffold and styling first, then the safe storage wrapper and theme, then clock and name, timer, to-do list with duplicate prevention, quick links, INIT bootstrap, and finally manual resilience, injection-safety, and cross-browser verification checkpoints. Because the constraints forbid automated test frameworks, verification is performed with the manual browser checks embedded as checkpoint tasks below.
+
+## Tasks
+
+- [x] 1.1 Create `index.html` at the project root with the full card skeleton: top card (`#clock`, `#date`, `#greeting`, `#name-input`, `#name-save`, `#name-clear`, `#theme-toggle`), middle row with timer card (`#timer-display`, Start/Stop/Reset buttons, `#timer-notice`) and to-do card (`#task-input`, `#task-add`, `#todo-feedback`, `#task-list`), and bottom links card (`#link-name`, `#link-url`, `#link-add`, `#links-feedback`, `#links-list`); reference `css/style.css` and `js/app.js` with relative paths and load the script with `defer`. _Requirements: 11, 12_
+- [x] 1.2 Create `css/style.css` with CSS custom property tokens, the light palette (soft purple-blue gradient background, white rounded cards, indigo/blue buttons), the dark palette on `body[data-theme="dark"]` (deep navy/slate gradient, dark card surfaces, high-contrast typography, soft indigo accents), the Grid dashboard rows, the two-column `.middle-row`, the single-column collapse below 768 px, `.task-done` strikethrough with muted text, feedback and notice styles, and shortcut button styles with "×" delete controls. _Requirements: 8, 11_
+- [x] 1.3 Create `js/app.js` containing the seven labelled section comments in order (STORAGE MODULE, CLOCK MODULE, TIMER MODULE, TODO MODULE, LINKS MODULE, THEME MODULE, INIT) with a top-level `"use strict"` guard and a DOMContentLoaded bootstrap call site in INIT. _Requirements: 12_
+- [x] 2.1 In the STORAGE MODULE section, implement `readJSON(key, fallback)`, `writeJSON(key, value)`, `readText(key, fallback)`, and `writeText(key, value)`, each wrapped in try/catch so quota, availability, and JSON parse failures return or silently swallow instead of throwing; document defaults of tasks `[]`, links `[]`, theme `"light"`, name `""`; implement `makeId()` returning `crypto.randomUUID()` when available and a timestamp-plus-random string fallback otherwise. _Requirements: 5, 7, 9_
+- [x] 2.2 In the THEME MODULE section, implement `loadTheme()` (reads `tld_theme` via the storage wrapper, defaulting invalid values to `"light"`), `applyTheme()` (sets `document.body.dataset.theme` and updates the toggle button label), and `toggleTheme()` (flips state, persists with `writeText`, applies immediately without reload). _Requirements: 8_
+- [x] 2.3 Bind the `#theme-toggle` click handler to `toggleTheme()` within INIT so the light/dark switch applies instantly in the running page. _Requirements: 8_
+- [x] 3.1 In the CLOCK MODULE section, implement `tickClock()` writing zero-padded `HH:MM:SS` time, long-format date (weekday, month, day, year), and greeting text exclusively via `textContent`, plus `startClock()` that calls `tickClock()` immediately and then registers `setInterval(tickClock, 1000)`. _Requirements: 1, 10_
+- [x] 3.2 Implement `greetingFor(hour)` returning "Good Morning" for hours 5–11, "Good Afternoon" for 12–17, "Good Evening" for 18–20, and "Good Night" for 21–23 and 0–4, and implement `renderGreeting()` composing the plain greeting or "<Greeting>, <Display Name>" from module name state. _Requirements: 2, 3_
+- [x] 3.3 Implement the display name flow: load `tld_name` via the storage wrapper on bootstrap, wire `#name-save` to trim, persist, and re-render the greeting, and wire `#name-clear` to empty the stored name, clear the input, and fall back to the plain greeting, all without a page reload. _Requirements: 3, 9_
+- [x] 3.4 Checkpoint: load the page in the browser and confirm the clock ticks immediately and every second, the date matches today, the greeting matches the current hour band, saving and clearing a name updates the greeting inline, and the theme toggle switches palettes instantly. _Requirements: 1, 2, 3, 8_
+- [x] 4.1 In the TIMER MODULE section, implement state (`remainingSeconds = 1500`, `timerId = null`, `isRunning = false`), `renderTimer()` rendering `MM:SS` (showing `25:00` initially), `startTimer()` returning immediately when `isRunning` is true so repeated Start clicks never stack intervals, `stopTimer()` clearing the interval and `isRunning`, `resetTimer()` restoring `25:00` and clearing any notice, and `showTimerNotice(text)`/`clearTimerNotice()` writing non-blocking messages into `#timer-notice` via `textContent`. _Requirements: 4_
+- [x] 4.2 Implement the countdown callback so each tick decrements by one second, and when `remainingSeconds` reaches 0 it stops cleanly via `stopTimer()`, prevents any negative decrement, and displays the completion notice inside the timer card. _Requirements: 4_
+- [x] 4.3 Bind the timer card's Start, Stop, and Reset buttons to their module functions via delegated `data-action` handling in INIT. _Requirements: 4_
+- [x] 4.4 Checkpoint: run the timer in the browser, click Start repeatedly during a run and confirm the countdown steps exactly one second at a time, confirm Stop pauses with time preserved, Reset restores `25:00`, and a shortened run reaching `00:00` stops cleanly with the in-card notice. _Requirements: 4_
+- [x] 5.1 In the TODO MODULE section, implement task state, `loadTasks()`/`saveTasks()` reading and writing `tld_tasks` through the storage wrapper, and `renderTasks()` building each row with `document.createElement`: a checkbox reflecting `done`, a title span set via `textContent` with the `.task-done` class toggled for strikethrough and muted styling, and Edit and Delete buttons carrying the task id. _Requirements: 5, 9, 10_
+- [x] 5.2 Implement `addTask(rawTitle)` bound to both the Add button click and Enter keydown on `#task-input`: trim the title, reject whitespace-only input with inline feedback in `#todo-feedback`, then create `{ id: makeId(), title, done: false }`, save, and re-render. _Requirements: 5_
+- [x] 5.3 Implement `toggleTaskDone(id)` flipping and persisting the completion state, and `deleteTask(id)` removing the task, saving, and re-rendering. _Requirements: 5_
+- [x] 5.4 Implement inline editing: `beginEdit(id)` swaps the row into an edit input pre-filled with the title plus Save and Cancel controls; `commitEdit(id, newValue)` trims, rejects empty titles and duplicates with inline feedback while staying in edit mode, accepts a task's own unchanged title, updates the title otherwise, then saves and re-renders; `cancelEdit(id)` re-renders to restore the previous title. Bind Enter to commit and Escape to cancel from the edit input, and Save and Cancel controls to the same functions. _Requirements: 5_
+- [x] 5.5 Implement `isDuplicateTitle(rawTitle, ownId)` comparing trimmed case-insensitive titles across all tasks except the task whose id equals `ownId`, and call it from `addTask` (ownId `null`) and `commitEdit` (ownId the task's id), showing brief inline feedback instead of any `alert()` on rejection. _Requirements: 6_
+- [x] 5.6 Checkpoint: in the browser, add tasks via button and Enter, attempt a whitespace-only add, add "Buy milk" then "buy milk " variants and confirm rejection, edit a task to its own title and confirm acceptance, edit a second task to an existing title and confirm rejection, complete a task and confirm strikethrough and muted styling plus its reversal, delete a task, then reload and confirm tasks and done states persist from `tld_tasks`. _Requirements: 5, 6, 9_
+- [x] 6.1 In the LINKS MODULE section, implement link state, `loadLinks()`/`saveLinks()` reading and writing `tld_links` through the storage wrapper, and `renderLinks()` creating per link an anchor styled as a shortcut button with `href`, `target="_blank"`, `rel="noopener noreferrer"`, a label set via `textContent`, and a nested "×" delete button carrying the link id. _Requirements: 7, 10_
+- [x] 6.2 Implement `normalizeUrl(raw)` that auto-prepends `https://` when no `://` scheme is present, constructs `new URL(...)` in try/catch, and returns the URL object only for `http:` or `https:` protocols, returning `null` for malformed input or any other scheme such as `javascript:` or `ftp:`. _Requirements: 7_
+- [x] 6.3 Implement `addLink(rawName, rawUrl)` bound to the Add Link button: trim the name, reject empty names and null normalization results with inline feedback in `#links-feedback`, otherwise push `{ id: makeId(), name, url: url.href }`, save, and re-render; implement `deleteLink(id)` filtering out the link, saving, and re-rendering, with the "×" click bound through delegation. _Requirements: 7_
+- [x] 6.4 Checkpoint: in the browser, add `github.com` and confirm the rendered anchor targets `https://github.com` with `rel="noopener noreferrer"` and opens a new tab, add a full `https://` URL and an `http://` URL and confirm acceptance, attempt `ftp://x`, `javascript:alert(1)`, and free text and confirm each is rejected with inline feedback, delete a link with "×", then reload and confirm links persist from `tld_links`. _Requirements: 7, 9_
+- [ ] 7.1 Complete the INIT section so bootstrap runs in order: resolve element references, load tasks, links, theme, and name through the storage wrapper, apply theme and name before dynamic rendering, render links and tasks, reset the timer display, start the clock with an immediate tick, and bind all delegated listeners exactly once on DOMContentLoaded. _Requirements: 1, 3, 5, 7, 8, 9, 12_
+- [~] 7.2 Audit the project tree: only `index.html`, `css/style.css`, and `js/app.js` exist at their required locations, both asset references are relative paths, the app functions when served from a subdirectory (mimicking GitHub Pages) and when opened via a local static server, and no `package.json`, framework, external library, or remote asset request is present. _Requirements: 12, 13_
+- [~] 8.1 Verify storage resilience manually: set `localStorage["tld_tasks"]` to broken JSON and reload, confirming the page loads with the default empty list; temporarily monkey-patch `Storage.prototype.setItem` to throw in the console and confirm add and save interactions still update the UI from in-memory state without crashing. _Requirements: 9_
+- [~] 8.2 Verify safe rendering manually: add a task titled `<img src=x onerror=alert(1)>` and a link named `<script>alert(2)</script>` plus a display name containing markup, confirm all render as inert literal text with no script execution, and inspect the DOM to confirm no element nodes were created from user input. _Requirements: 10_
+- [~] 8.3 Verify greeting boundaries in the console for hours 4, 5, 11, 12, 17, 18, 20, 21, 23, and 0 against the four greeting strings, and confirm reload persistence for theme, name, tasks with done states, and links in a single fresh reload pass. _Requirements: 2, 3, 5, 7, 8_
+- [~] 8.4 Verify the responsive layout at a viewport of 768 px or wider (two side-by-side middle cards, timer left and to-do right) and below 768 px (single stacked column), and repeat the core smoke pass (clock, timer controls, task CRUD, link add/open/delete, theme toggle) in Firefox, Edge, and Safari alongside Chrome. _Requirements: 11_
+- [~] 8.5 Confirm every interaction (task add/edit/toggle/delete, theme toggle, name save/clear, link add/delete) updates the visible UI immediately without a page reload or perceptible lag, completing the manual verification of the design properties for timer idempotence, duplicate-free titles, absolute HTTP(S) link URLs, reload persistence with safe defaults, and inert user text. _Requirements: 4, 6, 7, 9, 10, 13_
+- [ ]* 9. Add optional polish: empty-state hint text in the to-do and links cards (e.g., "No tasks yet — add one above") rendered via `textContent`, and a favicon link if an asset is added inside the project root. _Requirements: 11, 12_
+
+## Notes
+
+- Tasks are grouped by decimal prefixes (1.x scaffold, 2.x storage and theme, 3.x clock and name, 4.x timer, 5.x to-do, 6.x links, 7.x bootstrap and audit, 8.x verification); each group's final decimal task (3.4, 4.4, 5.6, 6.4) is a manual browser checkpoint at an integration boundary.
+- Task 9 is optional (marked with `*`) and may be skipped without affecting any requirement.
+- The dependency graph below expresses execution waves; within a wave, tasks may be done in any order, and every wave depends on all earlier waves.
+- Implementation must not run ahead of this plan's constraints: vanilla JavaScript only, no frameworks, no external libraries, no npm packages, no build step, no test framework, and no `alert()` dialogs.
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1.1", "1.2", "1.3"] },
+    { "id": 1, "tasks": ["2.1", "2.2", "2.3"] },
+    { "id": 2, "tasks": ["3.1", "3.2", "3.3"] },
+    { "id": 3, "tasks": ["3.4"] },
+    { "id": 4, "tasks": ["4.1", "4.2", "4.3"] },
+    { "id": 5, "tasks": ["4.4"] },
+    { "id": 6, "tasks": ["5.1", "5.2", "5.3", "5.4", "5.5"] },
+    { "id": 7, "tasks": ["5.6"] },
+    { "id": 8, "tasks": ["6.1", "6.2", "6.3"] },
+    { "id": 9, "tasks": ["6.4"] },
+    { "id": 10, "tasks": ["7.1", "7.2"] },
+    { "id": 11, "tasks": ["8.1", "8.2", "8.3", "8.4", "8.5", "9"] }
+  ]
+}
+```
